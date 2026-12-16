@@ -1,8 +1,8 @@
 # GridOps Performance Lab
 
-A hands-on PostgreSQL performance engineering project focused on understanding query execution plans, identifying performance bottlenecks, and optimizing database queries using appropriate indexes.
+A hands-on PostgreSQL performance engineering project focused on understanding query execution plans, identifying performance bottlenecks, and optimizing database queries using appropriate indexing strategies.
 
-The project simulates a utility operations system with a large dataset and evaluates query performance before and after indexing.
+The project simulates a utility operations system with a large generated dataset and evaluates query performance before and after indexing.
 
 ## Project Goals
 
@@ -10,11 +10,12 @@ The main objectives are:
 
 - Build a PostgreSQL database using Docker.
 - Generate realistic large-scale test data.
-- Analyze query execution plans using `EXPLAIN ANALYZE`.
+- Analyze query execution plans using `EXPLAIN (ANALYZE, BUFFERS)`.
 - Measure query execution time before and after indexing.
-- Understand Sequential Scans, Index Scans, Index Only Scans, and Aggregation operations.
+- Understand Sequential Scans, Index Scans, Index Only Scans, and aggregation operations.
 - Compare different indexing strategies.
-- Understand how PostgreSQL decides whether an index is useful.
+- Understand how PostgreSQL determines whether an index is useful.
+- Document database design decisions based on performance considerations.
 
 ## Tech Stack
 
@@ -41,6 +42,13 @@ gridops-performance-lab/
 │   └── 04_indexes.sql
 │
 ├── plans/
+│   ├── benchmark_summary.md
+│   ├── q1_before.txt
+│   ├── q1_after.txt
+│   ├── q2_before.txt
+│   ├── q2_after.txt
+│   ├── q3_before.txt
+│   └── q3_after.txt
 │
 └── docs/
     └── decisions.md
@@ -125,13 +133,15 @@ docker compose exec -T db psql -U gridops_user -d gridops_performance < sql/02_s
 docker compose exec db psql -U gridops_user -d gridops_performance -c "ANALYZE;"
 ```
 
+**Important:** Run the baseline performance queries before creating the indexes. Then execute `sql/04_indexes.sql` to apply the optimization indexes and measure the queries again.
+
 ## Performance Testing
 
 Three representative queries were selected to simulate common operational database workloads.
 
 Each query was measured three times before and after indexing.
 
-The execution plans were inspected using:
+Execution plans were inspected using:
 
 ```sql
 EXPLAIN (ANALYZE, BUFFERS)
@@ -369,51 +379,7 @@ The index improved filtering performance, but PostgreSQL still needed to aggrega
 | Q2 - Current Stock | 33.036 ms | 0.407 ms | ~81x | 98.77% |
 | Q3 - Faults per Feeder | 26.589 ms | 9.927 ms | ~2.68x | 62.66% |
 
-All measurements represent the average of three execution trials.
-
-## Key Technical Learnings
-
-Through this project, I explored and practiced:
-
-- Reading PostgreSQL execution plans.
-- Understanding Sequential Scans versus Index Scans.
-- Using partial indexes for filtered workloads.
-- Using `INCLUDE` columns to support Index Only Scans.
-- Understanding Heap Fetches and buffer activity.
-- Using `ANALYZE` to update database statistics.
-- Understanding the relationship between query filtering, sorting, and aggregation.
-- Measuring performance improvements using repeatable experiments.
-- Understanding why indexes do not always eliminate all query processing costs.
-
-## Important Notes
-
-Execution times can vary depending on:
-
-- Database cache state.
-- Operating system cache.
-- Available CPU resources.
-- PostgreSQL worker scheduling.
-- Storage performance.
-
-The reported results are measurements from this local Docker-based environment and should not be treated as universal performance guarantees.
-
-## Project Status
-
-Completed:
-
-- PostgreSQL Docker environment.
-- Database schema and constraints.
-- Generation of 1.4 million test records.
-- Three baseline query benchmarks.
-- Three index implementations.
-- Before-and-after performance measurements.
-
-Remaining work:
-
-- Evaluate index selectivity using a low-selectivity query.
-- Compare calculating current stock from movements with maintaining a separate stock balance table.
-- Document database design decisions.
-- Save execution plans and finalize project documentation.
+All benchmark measurements represent the average of three execution trials.
 
 ## Index Selectivity Experiment
 
@@ -460,15 +426,17 @@ WHERE status = 'closed';
 
 Because the query only needed to count matching rows, PostgreSQL could retrieve the required information directly from the index without accessing the table heap.
 
+The experimental index was dropped after the test.
+
 ### Key Takeaway
 
 Index usage depends on query requirements, data distribution, selectivity, and estimated execution cost.
 
 An index is not automatically beneficial for every query. PostgreSQL's query planner chooses the execution plan it estimates to be the most efficient.
 
-# Stock Balance Design Decision
+## Stock Balance Design Decision
 
-## Context
+### Context
 
 The `stock_movements` table stores the complete history of inventory transactions.
 
@@ -484,36 +452,40 @@ An index on `component_id` with `INCLUDE (quantity)` improved the average execut
 
 However, as the number of movements grows, repeatedly calculating the balance may become more expensive.
 
-## Options Considered
+### Options Considered
 
-### Option 1: Stock on Read
+#### Option 1: Stock on Read
 
 Calculate the current balance directly from `stock_movements` whenever it is requested.
 
 Advantages:
+
 - Simple data model.
 - Stock movements remain the single source of truth.
 - No additional balance synchronization logic.
 
 Disadvantages:
+
 - Every balance request requires aggregation.
 - Read cost increases as movement history grows.
 
-### Option 2: Stored Stock Balance
+#### Option 2: Stored Stock Balance
 
 Maintain a separate `stock_balances` table containing the current balance for each component.
 
 Advantages:
+
 - Very fast balance reads.
 - Avoids repeatedly aggregating movement history.
 - Suitable for read-heavy inventory workloads.
 
 Disadvantages:
+
 - Additional write complexity.
 - Movement insertion and balance updates must happen in the same database transaction.
 - Requires reconciliation to detect inconsistencies.
 
-## Decision
+### Decision
 
 For a high-volume, read-heavy inventory system, a separate `stock_balances` table is the preferred approach.
 
@@ -521,10 +493,70 @@ The `stock_movements` table remains the historical source of truth, while `stock
 
 Both movement insertion and balance updates must be performed atomically within one database transaction.
 
-## Important Consideration
+### Important Consideration
 
 The current performance experiment achieved an average execution time of approximately 0.407 ms for the indexed stock aggregation query.
 
 Therefore, implementing a separate balance table is not currently justified by the measured performance alone.
 
 It is documented as a future architectural optimization when workload measurements demonstrate a need for faster and more frequent balance reads.
+
+The detailed decision is documented in `docs/decisions.md`.
+
+## Execution Plan Files
+
+The `plans/` directory contains the benchmark summary and execution plan documentation for the three queries.
+
+- `benchmark_summary.md`: Consolidated benchmark results and key observations.
+- `q1_before.txt`, `q2_before.txt`, `q3_before.txt`: Execution plan summaries before indexing.
+- `q1_after.txt`: A captured raw execution plan after indexing.
+- `q2_after.txt`, `q3_after.txt`: Execution plan summaries after indexing.
+
+**Note:** The plan summary files document the original benchmark observations. They are not complete raw `EXPLAIN (ANALYZE, BUFFERS)` outputs.
+
+The captured Q1 after-index plan is a separate execution from the three benchmark trials. Its execution time should not be used to replace the reported three-trial average.
+
+## Key Technical Learnings
+
+Through this project, I explored and practiced:
+
+- Reading PostgreSQL execution plans.
+- Understanding Sequential Scans versus Index Scans.
+- Using partial indexes for filtered workloads.
+- Using `INCLUDE` columns to support Index Only Scans.
+- Understanding Heap Fetches and buffer activity.
+- Using `ANALYZE` to update database statistics.
+- Understanding the relationship between query filtering, sorting, and aggregation.
+- Measuring performance improvements using repeatable experiments.
+- Understanding why indexes do not always eliminate all query processing costs.
+- Evaluating database design trade-offs using measured performance.
+
+## Important Notes
+
+Execution times can vary depending on:
+
+- Database cache state.
+- Operating system cache.
+- Available CPU resources.
+- PostgreSQL worker scheduling.
+- Storage performance.
+
+The reported results are measurements from this local Docker-based environment and should not be treated as universal performance guarantees.
+
+## Project Status
+
+**Completed.**
+
+The project includes:
+
+- PostgreSQL 16 environment using Docker Compose.
+- Database schema design and integrity constraints.
+- Generation of 1.4 million test records.
+- Three representative SQL query benchmarks.
+- Before-and-after performance measurements across three trials per query.
+- Query optimization using partial and covering indexes.
+- Execution plan analysis using `EXPLAIN (ANALYZE, BUFFERS)`.
+- Index selectivity experiment comparing `SELECT *` and `COUNT(*)`.
+- Stock balance architecture decision documented.
+- Benchmark summaries and execution plan files saved under `plans/`.
+- Project documentation and GitHub repository.
