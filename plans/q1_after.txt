@@ -1,0 +1,13 @@
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.41..43.90 rows=50 width=27) (actual time=0.197..0.418 rows=50 loops=1)
+   Buffers: shared hit=54
+   ->  Index Scan using idx_wo_open_region on work_orders  (cost=0.41..10788.36 rows=12403 width=27) (actual time=0.195..0.410 rows=50 loops=1)
+         Index Cond: ((region)::text = 'Aswan'::text)
+         Buffers: shared hit=54
+ Planning:
+   Buffers: shared hit=124
+ Planning Time: 0.615 ms
+ Execution Time: 0.452 ms
+(9 rows)
+

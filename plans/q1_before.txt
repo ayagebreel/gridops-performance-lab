@@ -1,0 +1,31 @@
+Query: Open work orders in Aswan, newest first.
+
+SQL:
+SELECT work_order_id, region, feeder, opened_at
+FROM work_orders
+WHERE status = 'open'
+  AND region = 'Aswan'
+ORDER BY opened_at DESC
+LIMIT 50;
+
+Execution Plan Summary:
+- Parallel Seq Scan on work_orders
+- Sort using top-N heapsort
+- Gather Merge
+- Limit
+
+Performance Measurements:
+- Trial 1: 28.126 ms
+- Trial 2: 29.337 ms
+- Trial 3: 29.300 ms
+- Average: 28.921 ms
+
+Buffers:
+- shared hit = 2685
+
+Note:
+PostgreSQL scanned the table in parallel, filtered matching rows,
+sorted the results, and returned the first 50 rows.
+
+This is a plan summary based on the original measurements.
+It is not the complete raw EXPLAIN ANALYZE output.

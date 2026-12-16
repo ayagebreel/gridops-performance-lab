@@ -1,0 +1,34 @@
+Query: Calculate current stock for a specific component.
+
+SQL:
+SELECT SUM(quantity) AS current_stock
+FROM stock_movements
+WHERE component_id = 500;
+
+Index Created:
+CREATE INDEX idx_moves_component
+ON stock_movements (component_id)
+INCLUDE (quantity);
+
+Execution Plan Summary:
+- Index Only Scan using idx_moves_component
+- Aggregate
+
+Performance Measurements:
+- Trial 1: 0.463 ms
+- Trial 2: 0.352 ms
+- Trial 3: 0.407 ms
+- Average: 0.407 ms
+
+Heap Fetches:
+- 0
+
+Buffers:
+- shared hit = 8 (in the later two trials)
+
+Note:
+The INCLUDE (quantity) clause allowed PostgreSQL to calculate
+the SUM directly from the index without accessing table rows.
+
+This is a plan summary based on the original measurements.
+It is not the complete raw EXPLAIN ANALYZE output.

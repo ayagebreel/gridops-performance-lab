@@ -1,0 +1,43 @@
+Query: Count faults per feeder during the last 90 days.
+
+SQL:
+SELECT feeder, COUNT(*) AS faults_count
+FROM faults
+WHERE reported_at >= NOW() - INTERVAL '90 days'
+GROUP BY feeder
+ORDER BY faults_count DESC;
+
+Index Created:
+CREATE INDEX idx_faults_reported_at
+ON faults (reported_at)
+INCLUDE (feeder);
+
+Execution Plan Summary:
+- Index Only Scan using idx_faults_reported_at
+- HashAggregate
+- Sort
+
+Performance Measurements:
+- Trial 1: 10.557 ms
+- Trial 2: 9.788 ms
+- Trial 3: 9.436 ms
+- Average: 9.927 ms
+
+Heap Fetches:
+- 0
+
+Buffers:
+- shared hit = 99 (in the later trials)
+
+Rows:
+- Approximately 24,761 rows matched the date filter.
+
+Note:
+The index improved filtering by reported_at and allowed PostgreSQL
+to retrieve feeder values directly from the index.
+
+However, PostgreSQL still needed to aggregate and sort the matching
+records, which explains why the improvement was smaller than Q1 and Q2.
+
+This is a plan summary based on the original measurements.
+It is not the complete raw EXPLAIN ANALYZE output.

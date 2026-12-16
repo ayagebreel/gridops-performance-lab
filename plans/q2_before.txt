@@ -1,0 +1,28 @@
+Query: Calculate current stock for a specific component.
+
+SQL:
+SELECT SUM(quantity) AS current_stock
+FROM stock_movements
+WHERE component_id = 500;
+
+Execution Plan Summary:
+- Parallel Seq Scan on stock_movements
+- Partial Aggregate
+- Gather
+- Finalize Aggregate
+
+Performance Measurements:
+- Trial 1: 32.602 ms
+- Trial 2: 34.056 ms
+- Trial 3: 32.449 ms
+- Average: 33.036 ms
+
+Buffers:
+- shared hit = 7353
+
+Note:
+PostgreSQL scanned the stock_movements table in parallel,
+filtered movements for component 500, and calculated their sum.
+
+This is a plan summary based on the original measurements.
+It is not the complete raw EXPLAIN ANALYZE output.

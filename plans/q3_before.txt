@@ -1,0 +1,33 @@
+Query: Count faults per feeder during the last 90 days.
+
+SQL:
+SELECT feeder, COUNT(*) AS faults_count
+FROM faults
+WHERE reported_at >= NOW() - INTERVAL '90 days'
+GROUP BY feeder
+ORDER BY faults_count DESC;
+
+Execution Plan Summary:
+- Seq Scan on faults
+- HashAggregate
+- Sort
+
+Performance Measurements:
+- Trial 1: 29.110 ms
+- Trial 2: 23.010 ms
+- Trial 3: 27.648 ms
+- Average: 26.589 ms
+
+Buffers:
+- shared hit = 1087
+
+Rows:
+- Approximately 24,770 rows matched the date filter.
+- Approximately 75,230 rows were removed by the filter.
+
+Note:
+PostgreSQL scanned the faults table, filtered records from the
+last 90 days, grouped them by feeder, and sorted the results.
+
+This is a plan summary based on the original measurements.
+It is not the complete raw EXPLAIN ANALYZE output.
